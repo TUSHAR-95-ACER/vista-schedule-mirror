@@ -1,12 +1,20 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { UnifiedMediaBox } from '@/components/shared/UnifiedMediaBox';
-import { encodeLinkMeta } from '@/lib/mediaSlot';
+import { dedupeMediaValues, encodeLinkMeta } from '@/lib/mediaSlot';
 
 const failedArticle = encodeLinkMeta({
   url: 'https://news.example.com/markets/market-rally',
   domain: 'news.example.com',
   siteName: 'News Example',
+  title: '403 Forbidden',
+  type: 'article',
+});
+
+const opaqueArticle = encodeLinkMeta({
+  url: 'https://aje.news/Yvz7Y',
+  domain: 'aje.news',
+  siteName: 'AJE.NEWS',
   title: '403 Forbidden',
   type: 'article',
 });
@@ -29,5 +37,29 @@ describe('Daily Plan news link previews', () => {
     );
 
     expect(container.querySelector('img[src*="s.wordpress.com/mshots"]')).not.toBeNull();
+  });
+
+  it('uses the publisher name instead of an opaque short URL slug', () => {
+    const { getByText, queryByText } = render(
+      <UnifiedMediaBox value={opaqueArticle} onChange={vi.fn()} label="Economic Calendar / News Screenshots" allowPageScreenshot={false} />,
+    );
+
+    expect(getByText('Article on AJE.NEWS')).toBeInTheDocument();
+    expect(queryByText('Yvz7Y')).not.toBeInTheDocument();
+  });
+
+  it('shows only one news preview for URLs that differ only by host prefix or fragment', () => {
+    const original = encodeLinkMeta({
+      url: 'https://www.finance.yahoo.com/news/market-rally/#top',
+      title: 'Market Rally',
+      type: 'article',
+    });
+    const duplicate = encodeLinkMeta({
+      url: 'https://finance.yahoo.com/news/market-rally/#story',
+      title: 'Duplicate copy',
+      type: 'article',
+    });
+
+    expect(dedupeMediaValues([original, duplicate])).toEqual([original]);
   });
 });

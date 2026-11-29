@@ -26,6 +26,7 @@ import { adaptDailyPlan } from '@/lib/aiInsightAdapters';
 import { useAutosave } from '@/hooks/useAutosave';
 import { SaveStatusIndicator } from '@/components/shared/SaveStatusIndicator';
 import { saveDraft, loadDraft, clearDraft } from '@/lib/draftStorage';
+import { dedupeMediaValues } from '@/lib/mediaSlot';
 
 const emptyPairPlan = (): DailyPairPlan => ({
   id: crypto.randomUUID(),
@@ -364,11 +365,11 @@ export default function DailyPlanPage() {
       {/* News */}
       <SectionCard title="News & Events" icon={<Newspaper className="h-3.5 w-3.5" />} accent="warning" badge="Macro">
         <MultiMediaBox
-          values={(() => {
+          values={dedupeMediaValues((() => {
             const img = localPlan.newsItems?.[0]?.image;
             if (!img) return [];
             return img.includes('|||') ? img.split('|||').filter(Boolean) : [img];
-          })()}
+          })())}
           onChange={vals => {
             const joined = vals.filter(Boolean).join('|||');
             const items = localPlan.newsItems && localPlan.newsItems.length > 0

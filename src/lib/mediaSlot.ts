@@ -50,6 +50,31 @@ export function getRawUrl(value: string): string {
   return meta ? meta.url : value;
 }
 
+/** Remove repeated media links while retaining the first saved preview. */
+export function dedupeMediaValues(values: string[]): string[] {
+  const seen = new Set<string>();
+
+  return values.filter(value => {
+    if (!value) return false;
+
+    const rawUrl = decodeLinkMeta(value)?.url ?? value;
+    let key = rawUrl.trim();
+    if (/^https?:\/\//i.test(key)) {
+      try {
+        const url = new URL(key);
+        url.hostname = url.hostname.toLowerCase().replace(/^www\./, '');
+        url.hash = '';
+        url.pathname = url.pathname.replace(/\/+$/, '') || '/';
+        key = url.toString();
+      } catch { /* retain the original value */ }
+    }
+
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export function isEncodedLink(value: string): boolean {
   return !!value && value.startsWith(PREFIX);
 }

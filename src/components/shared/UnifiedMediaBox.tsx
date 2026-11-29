@@ -59,7 +59,7 @@ function getArticlePreviewTitle(meta: LinkMeta): string {
       .replace(/\.(html?|php|aspx?)$/i, '')
       .replace(/\b\w/g, (letter) => letter.toUpperCase())
       .trim();
-    if (derived) return derived;
+    if (derived && (slug.length >= 8 || /[-_]/.test(slug))) return derived;
   } catch { /* fall through to the site name */ }
 
   return `Article on ${meta.siteName || meta.domain || 'this site'}`;
