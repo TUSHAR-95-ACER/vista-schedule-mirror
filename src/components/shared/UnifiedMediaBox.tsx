@@ -62,7 +62,9 @@ function getArticlePreviewTitle(meta: LinkMeta): string {
     if (derived && (slug.length >= 8 || /[-_]/.test(slug))) return derived;
   } catch { /* fall through to the site name */ }
 
-  return `Article on ${meta.siteName || meta.domain || 'this site'}`;
+  const siteName = meta.siteName || meta.domain || 'this site';
+  const normalizedSiteName = /^aje\.news$/i.test(siteName.replace(/^www\./i, '')) ? 'AJE.NEWS' : siteName;
+  return `Article on ${normalizedSiteName}`;
 }
 
 export function UnifiedMediaBox({ value, onChange, label, accept = ['image', 'video', 'url'], maxPreviewHeight = '336px', forceAspect, allowPageScreenshot = true }: UnifiedMediaBoxProps) {

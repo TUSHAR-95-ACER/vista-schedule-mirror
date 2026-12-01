@@ -14,7 +14,7 @@ const failedArticle = encodeLinkMeta({
 const opaqueArticle = encodeLinkMeta({
   url: 'https://aje.news/Yvz7Y',
   domain: 'aje.news',
-  siteName: 'AJE.NEWS',
+  siteName: 'aje.news',
   title: '403 Forbidden',
   type: 'article',
 });
