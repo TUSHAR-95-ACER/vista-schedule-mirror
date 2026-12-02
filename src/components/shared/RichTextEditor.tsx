@@ -69,6 +69,45 @@ export function htmlToPlain(html: string): string {
   return (div.textContent || div.innerText || '').replace(/\s+/g, ' ').trim();
 }
 
+const COUNTRY_FLAGS: Record<string, string> = {
+  EU: '🇪🇺',
+  GB: '🇬🇧',
+  UK: '🇬🇧',
+  US: '🇺🇸',
+};
+
+/** Add visible country/region flags before standalone market codes in journal text. */
+export function addCountryFlagSymbols(html: string): string {
+  if (!html || typeof document === 'undefined') return html;
+
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const walker = document.createTreeWalker(template.content, NodeFilter.SHOW_TEXT);
+  let current = walker.nextNode();
+
+  while (current) {
+    const textNode = current as Text;
+    const original = textNode.nodeValue || '';
+    const precedingRange = document.createRange();
+    precedingRange.selectNodeContents(template.content);
+    precedingRange.setEndBefore(textNode);
+    const precedingText = precedingRange.toString();
+
+    const updated = original.replace(/\b(EU|GB|UK|US)\b/g, (code, _capture, offset) => {
+      const flag = COUNTRY_FLAGS[code];
+      const localPrefix = original.slice(0, offset);
+      return precedingText.endsWith(`${flag} `) || localPrefix.endsWith(`${flag} `)
+        ? code
+        : `${flag} ${code}`;
+    });
+
+    if (updated !== original) textNode.nodeValue = updated;
+    current = walker.nextNode();
+  }
+
+  return template.innerHTML;
+}
+
 export function RichTextEditor({
   value,
   onChange,
@@ -78,7 +117,8 @@ export function RichTextEditor({
   onDrop,
   onEditorReady,
 }: RichTextEditorProps) {
-  const lastEmittedRef = useRef<string>(value);
+  const initialEditorContent = useRef(addCountryFlagSymbols(coerceEditorHtml(value))).current;
+  const lastEmittedRef = useRef<string>(initialEditorContent);
   const [aiBusy, setAiBusy] = useState<null | 'improve' | 'polish'>(null);
 
   const editor = useEditor({
@@ -91,7 +131,7 @@ export function RichTextEditor({
       Link.configure({ openOnClick: false, autolink: true, HTMLAttributes: { class: 'text-primary underline' } }),
       Placeholder.configure({ placeholder }),
     ],
-    content: coerceEditorHtml(value),
+    content: initialEditorContent,
     editorProps: {
       attributes: {
         class: cn(
@@ -134,7 +174,7 @@ export function RichTextEditor({
     if (!editor) return;
     if (value === lastEmittedRef.current) return;
     const current = editor.getHTML();
-    const incoming = coerceEditorHtml(value);
+    const incoming = addCountryFlagSymbols(coerceEditorHtml(value));
     if (incoming !== current) {
       editor.commands.setContent(incoming, { emitUpdate: false });
       lastEmittedRef.current = incoming;

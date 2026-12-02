@@ -29,7 +29,7 @@ export interface RichJournalValue {
 }
 
 interface RichJournalBlockProps {
-  title: string;
+  title?: string;
   scope: string; // storage path scope, e.g. 'weekly/observation'
   value: RichJournalValue;
   onChange: (v: RichJournalValue) => void;
@@ -163,7 +163,7 @@ export function RichJournalBlock({
   return (
     <div className={cn('rounded-2xl border border-border bg-card p-4 space-y-3', className)}>
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-bold uppercase tracking-wide text-foreground">{title}</h3>
+        {title && <h3 className="text-sm font-bold uppercase tracking-wide text-foreground">{title}</h3>}
         <div className="flex items-center gap-1">
           <Button
             type="button"
