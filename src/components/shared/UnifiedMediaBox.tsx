@@ -30,6 +30,8 @@ interface UnifiedMediaBoxProps {
   forceAspect?: '16/9' | '4/3' | '1/1';
   /** Show a third-party webpage screenshot when a link has no usable preview image. */
   allowPageScreenshot?: boolean;
+  /** Show a generic publisher-based title when the article provides no usable headline. */
+  showGenericTitleFallback?: boolean;
 }
 
 function getYouTubeId(url: string): string | null {
@@ -45,7 +47,12 @@ function isVideoUrl(url: string): boolean {
   return /\.(mp4|webm|mov)(\?|$)/i.test(url) || url.includes('youtube.com') || url.includes('youtu.be') || url.includes('vimeo.com');
 }
 
-function getArticlePreviewTitle(meta: LinkMeta): string {
+function getPublisherName(meta: LinkMeta): string {
+  const siteName = meta.siteName || meta.domain || 'this site';
+  return /^aje\.news$/i.test(siteName.replace(/^www\./i, '')) ? 'AJE.NEWS' : siteName;
+}
+
+function getArticlePreviewTitle(meta: LinkMeta, showGenericFallback: boolean): string | null {
   const title = meta.title?.trim();
   if (title && !/^(?:\d{3}\s*)?(?:forbidden|access denied|not found|bad gateway|service unavailable|request blocked)(?:\b|$)/i.test(title)) {
     return title;
@@ -62,12 +69,12 @@ function getArticlePreviewTitle(meta: LinkMeta): string {
     if (derived && (slug.length >= 8 || /[-_]/.test(slug))) return derived;
   } catch { /* fall through to the site name */ }
 
-  const siteName = meta.siteName || meta.domain || 'this site';
-  const normalizedSiteName = /^aje\.news$/i.test(siteName.replace(/^www\./i, '')) ? 'AJE.NEWS' : siteName;
-  return `Article on ${normalizedSiteName}`;
+  if (!showGenericFallback) return null;
+
+  return `Article on ${getPublisherName(meta)}`;
 }
 
-export function UnifiedMediaBox({ value, onChange, label, accept = ['image', 'video', 'url'], maxPreviewHeight = '336px', forceAspect, allowPageScreenshot = true }: UnifiedMediaBoxProps) {
+export function UnifiedMediaBox({ value, onChange, label, accept = ['image', 'video', 'url'], maxPreviewHeight = '336px', forceAspect, allowPageScreenshot = true, showGenericTitleFallback = true }: UnifiedMediaBoxProps) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [viewerOpen, setViewerOpen] = useState(false);
@@ -274,6 +281,7 @@ export function UnifiedMediaBox({ value, onChange, label, accept = ['image', 'vi
         : (!screenshotFailed && screenshotUrl ? screenshotUrl : ''))
     : '';
   const hasHero = !!heroImage;
+  const articleTitle = urlMeta ? getArticlePreviewTitle(urlMeta, showGenericTitleFallback) : null;
   // Show explicit "Screenshot unavailable" state when we have no OG image AND
   // screenshot is either blocked (anti-bot domain) or has failed to load.
   const showUnavailable = allowPageScreenshot && !!urlMeta && !urlMeta.image && !heroImage &&
@@ -357,7 +365,7 @@ export function UnifiedMediaBox({ value, onChange, label, accept = ['image', 'vi
                   ) : (
                     <Globe className="h-3 w-3" />
                   )}
-                  <span>{urlMeta.siteName || urlMeta.domain}</span>
+                  <span>{getPublisherName(urlMeta)}</span>
                   {urlMeta.publishedAt && (
                     <>
                       <span className="text-muted-foreground/40">·</span>
@@ -368,9 +376,11 @@ export function UnifiedMediaBox({ value, onChange, label, accept = ['image', 'vi
                     </>
                   )}
                 </div>
-                <p className="text-base font-bold text-foreground leading-snug line-clamp-3">
-                  {getArticlePreviewTitle(urlMeta)}
-                </p>
+                {articleTitle && (
+                  <p className="text-base font-bold text-foreground leading-snug line-clamp-3">
+                    {articleTitle}
+                  </p>
+                )}
                 {urlMeta.description && (
                   <p className="text-xs text-muted-foreground leading-relaxed line-clamp-3">{urlMeta.description}</p>
                 )}

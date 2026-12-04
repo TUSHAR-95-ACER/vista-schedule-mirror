@@ -382,6 +382,7 @@ export default function DailyPlanPage() {
           gridCols={2}
           forceAspect="16/9"
           allowPageScreenshot={false}
+          showGenericTitleFallback={false}
         />
       </SectionCard>
 

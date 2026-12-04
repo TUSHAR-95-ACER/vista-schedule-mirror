@@ -39,12 +39,14 @@ describe('Daily Plan news link previews', () => {
     expect(container.querySelector('img[src*="s.wordpress.com/mshots"]')).not.toBeNull();
   });
 
-  it('uses the publisher name instead of an opaque short URL slug', () => {
+  it('does not invent a headline for an opaque Daily Plan news link', () => {
     const { getByText, queryByText } = render(
-      <UnifiedMediaBox value={opaqueArticle} onChange={vi.fn()} label="Economic Calendar / News Screenshots" allowPageScreenshot={false} />,
+      <UnifiedMediaBox value={opaqueArticle} onChange={vi.fn()} label="Economic Calendar / News Screenshots" allowPageScreenshot={false} showGenericTitleFallback={false} />,
     );
 
-    expect(getByText('Article on AJE.NEWS')).toBeInTheDocument();
+    expect(getByText('AJE.NEWS')).toBeInTheDocument();
+    expect(getByText('Open article')).toBeInTheDocument();
+    expect(queryByText('Article on AJE.NEWS')).not.toBeInTheDocument();
     expect(queryByText('Yvz7Y')).not.toBeInTheDocument();
   });
 

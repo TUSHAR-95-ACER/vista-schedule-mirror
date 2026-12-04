@@ -15,9 +15,10 @@ interface MultiMediaBoxProps {
   gridCols?: 1 | 2;
   forceAspect?: '16/9' | '4/3' | '1/1';
   allowPageScreenshot?: boolean;
+  showGenericTitleFallback?: boolean;
 }
 
-export function MultiMediaBox({ values, onChange, label, accept = ['image', 'video', 'url'], maxItems = 5, maxPreviewHeight = '300px', gridCols = 1, forceAspect, allowPageScreenshot }: MultiMediaBoxProps) {
+export function MultiMediaBox({ values, onChange, label, accept = ['image', 'video', 'url'], maxItems = 5, maxPreviewHeight = '300px', gridCols = 1, forceAspect, allowPageScreenshot, showGenericTitleFallback }: MultiMediaBoxProps) {
   // Track number of slots separately so empty slots persist
   const [slotCount, setSlotCount] = useState(Math.max(1, values.length));
 
@@ -94,6 +95,7 @@ export function MultiMediaBox({ values, onChange, label, accept = ['image', 'vid
               maxPreviewHeight={maxPreviewHeight}
               forceAspect={forceAspect}
               allowPageScreenshot={allowPageScreenshot}
+              showGenericTitleFallback={showGenericTitleFallback}
             />
           </div>
         ))}
