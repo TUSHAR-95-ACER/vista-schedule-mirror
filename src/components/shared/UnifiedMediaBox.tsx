@@ -52,9 +52,16 @@ function getPublisherName(meta: LinkMeta): string {
   return /^aje\.news$/i.test(siteName.replace(/^www\./i, '')) ? 'AJE.NEWS' : siteName;
 }
 
+function isUnusableArticleTitle(title?: string): boolean {
+  const value = title?.trim();
+  if (!value) return true;
+  return /^article on\b/i.test(value)
+    || /^(?:(?:\d{3}\s*)?(?:forbidden|access denied|not found|bad gateway|service unavailable|request blocked)|link not found)\b/i.test(value);
+}
+
 function getArticlePreviewTitle(meta: LinkMeta, showGenericFallback: boolean): string | null {
   const title = meta.title?.trim();
-  if (title && !/^(?:\d{3}\s*)?(?:forbidden|access denied|not found|bad gateway|service unavailable|request blocked)(?:\b|$)/i.test(title)) {
+  if (title && !isUnusableArticleTitle(title)) {
     return title;
   }
 
@@ -96,7 +103,36 @@ export function UnifiedMediaBox({ value, onChange, label, accept = ['image', 'vi
     setOgImageFailed(false);
     setScreenshotFailed(false);
     if (!value) { setMediaType(null); setUrlMeta(null); return; }
-    if (decoded) { setMediaType('url'); setUrlMeta(decoded); return; }
+    if (decoded) {
+      setMediaType('url');
+      setUrlMeta(decoded);
+      if (!decoded.metadataChecked && isUnusableArticleTitle(decoded.title)) {
+        void (async () => {
+          try {
+            const { data } = await supabase.functions.invoke('fetch-url-metadata', { body: { url: decoded.url } });
+            if (!data?.success) return;
+            const fetchedTitle = typeof data.title === 'string' ? data.title.trim() : '';
+            const refreshed: LinkMeta = {
+              ...decoded,
+              url: data.url || decoded.url,
+              title: fetchedTitle && !isUnusableArticleTitle(fetchedTitle) ? fetchedTitle : undefined,
+              description: data.description || undefined,
+              image: data.image || undefined,
+              domain: data.domain || decoded.domain,
+              siteName: data.siteName || data.domain || decoded.siteName,
+              favicon: data.favicon || decoded.favicon,
+              youtubeId: data.youtubeId || decoded.youtubeId,
+              type: data.type || decoded.type,
+              publishedAt: data.publishedAt || undefined,
+              metadataChecked: true,
+            };
+            setUrlMeta(refreshed);
+            onChange(encodeLinkMeta(refreshed));
+          } catch { /* retain the saved preview when metadata cannot be refreshed */ }
+        })();
+      }
+      return;
+    }
     if (value.startsWith('data:image')) { setMediaType('image'); setUrlMeta(null); return; }
     if (value.startsWith('data:video') || value.startsWith('blob:')) { setMediaType('video'); setUrlMeta(null); return; }
     if (isImageUrl(value)) { setMediaType('image'); setUrlMeta(null); return; }
@@ -120,7 +156,7 @@ export function UnifiedMediaBox({ value, onChange, label, accept = ['image', 'vi
           if (data?.success) {
             const meta: LinkMeta = {
               url: data.url || value,
-              title: data.title || undefined,
+              title: data.title && !isUnusableArticleTitle(data.title) ? data.title : undefined,
               description: data.description || undefined,
               image: data.image || undefined,
               domain: data.domain || domain,
@@ -129,6 +165,7 @@ export function UnifiedMediaBox({ value, onChange, label, accept = ['image', 'vi
               youtubeId: data.youtubeId,
               type: data.type || minimalMeta.type,
               publishedAt: data.publishedAt,
+              metadataChecked: true,
             };
             setUrlMeta(meta);
             onChange(encodeLinkMeta(meta));
@@ -136,7 +173,7 @@ export function UnifiedMediaBox({ value, onChange, label, accept = ['image', 'vi
           }
         } catch { /* fall through */ }
         // Persist minimal meta so we don't refetch on every reload.
-        onChange(encodeLinkMeta(minimalMeta));
+        onChange(encodeLinkMeta({ ...minimalMeta, metadataChecked: true }));
       })();
       return;
     }
@@ -238,7 +275,7 @@ export function UnifiedMediaBox({ value, onChange, label, accept = ['image', 'vi
       if (data?.success) {
         const meta: LinkMeta = {
           url: data.url || finalUrl,
-          title: data.title || undefined,
+          title: data.title && !isUnusableArticleTitle(data.title) ? data.title : undefined,
           description: data.description || undefined,
           image: data.image || undefined,
           domain: data.domain || domain,
@@ -247,16 +284,19 @@ export function UnifiedMediaBox({ value, onChange, label, accept = ['image', 'vi
           youtubeId: data.youtubeId,
           type: data.type || minimalMeta.type,
           publishedAt: data.publishedAt,
+          metadataChecked: true,
         };
         setUrlMeta(meta);
         onChange(encodeLinkMeta(meta));
       } else {
-        setUrlMeta(minimalMeta);
-        onChange(encodeLinkMeta(minimalMeta));
+        const checkedMeta = { ...minimalMeta, metadataChecked: true };
+        setUrlMeta(checkedMeta);
+        onChange(encodeLinkMeta(checkedMeta));
       }
     } catch {
-      setUrlMeta(minimalMeta);
-      onChange(encodeLinkMeta(minimalMeta));
+      const checkedMeta = { ...minimalMeta, metadataChecked: true };
+      setUrlMeta(checkedMeta);
+      onChange(encodeLinkMeta(checkedMeta));
     } finally {
       setUrlLoading(false);
       setUrlInput('');

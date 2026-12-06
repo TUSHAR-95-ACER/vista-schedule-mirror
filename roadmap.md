@@ -1,5 +1,8 @@
 # Roadmap
 
+- [ ] Refresh stale Daily Plan article previews and suppress expired or fabricated headlines.
+- [ ] Add a separately saved Weekly Analysis video area above Weekly Review Video.
+
 - [x] Make the MCP integration strictly read-only and validate its tool catalog and OAuth configuration.
 - [ ] Publish the read-only MCP revision and confirm the hosted integration state — waiting for the user to republish; the current published catalog still contains the previous write tools.
 

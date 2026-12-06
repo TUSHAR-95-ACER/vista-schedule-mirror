@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { AutoExpandTextarea } from '@/components/shared/AutoExpandTextarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Plus, Trash2, Calendar, Shield, BarChart3, TrendingUp, Eye, Save, Newspaper, NotebookPen, ArrowLeft, Video } from 'lucide-react';
-import { DailyReviewVideo } from '@/components/plans/DailyReviewVideo';
+import { DailyReviewVideo, extractDriveFileId } from '@/components/plans/DailyReviewVideo';
 import { loadUserStorage, saveUserStorage } from '@/lib/userStorage';
 import type { DailyReviewVideo as DailyReviewVideoMeta } from '@/types/trading';
 import { WeeklyPlan, PairAnalysis, ALL_ASSETS } from '@/types/trading';
@@ -109,6 +109,7 @@ export default function WeeklyPlanPage() {
   const [localPlan, setLocalPlan] = useState<WeeklyPlan | null>(null);
   const [marketsRaw, setMarketsRaw] = useState<string>('');
   const [reviewVideo, setReviewVideo] = useState<DailyReviewVideoMeta | null>(null);
+  const [analysisVideo, setAnalysisVideo] = useState<DailyReviewVideoMeta | null>(null);
 
   // Load Weekly Review Video from local user storage keyed by weekStart
   useEffect(() => {
@@ -119,6 +120,23 @@ export default function WeeklyPlanPage() {
     if (!authUser?.id || !localPlan?.weekStart) return;
     saveUserStorage(`weeklyReviewVideo:${localPlan.weekStart}`, authUser.id, reviewVideo);
   }, [authUser?.id, localPlan?.weekStart, reviewVideo]);
+
+  useEffect(() => {
+    if (!authUser?.id || !localPlan?.id) { setAnalysisVideo(null); return; }
+    const saved = loadUserStorage<DailyReviewVideoMeta | null>(`weeklyAnalysisVideo:${localPlan.id}`, authUser.id, null);
+    if (saved) { setAnalysisVideo(saved); return; }
+    const legacyUrl = localPlan.analysisVideoUrl || '';
+    const fileId = extractDriveFileId(legacyUrl);
+    const legacyVideo = fileId ? {
+      video_url: legacyUrl,
+      video_title: 'Weekly Analysis Video',
+      provider: 'google_drive' as const,
+      added_at: new Date().toISOString(),
+      file_id: fileId,
+    } : null;
+    setAnalysisVideo(legacyVideo);
+    if (legacyVideo) saveUserStorage(`weeklyAnalysisVideo:${localPlan.id}`, authUser.id, legacyVideo);
+  }, [authUser?.id, localPlan?.id, localPlan?.analysisVideoUrl]);
 
   // Sync raw markets input when switching plans
   useEffect(() => {
@@ -193,6 +211,13 @@ export default function WeeklyPlanPage() {
   const update = (updates: Partial<WeeklyPlan>) => {
     if (!localPlan) return;
     setLocalPlan({ ...localPlan, ...updates });
+  };
+
+  const updateAnalysisVideo = (video: DailyReviewVideoMeta | null) => {
+    if (!localPlan || !authUser?.id) return;
+    saveUserStorage(`weeklyAnalysisVideo:${localPlan.id}`, authUser.id, video);
+    setAnalysisVideo(video);
+    update({ analysisVideoUrl: video?.video_url || '' });
   };
 
   const updatePair = (pairId: string, updates: Partial<PairAnalysis>) => {
@@ -475,6 +500,10 @@ export default function WeeklyPlanPage() {
           placeholder="Which events impacted the market? Was the reaction expected?"
           className="border-0 shadow-none p-0 bg-transparent"
         />
+      </SectionCard>
+
+      <SectionCard title="Weekly Analysis Video" icon={<Video className="h-3.5 w-3.5" />} accent="primary" badge="Analysis">
+        <DailyReviewVideo value={analysisVideo} onChange={updateAnalysisVideo} defaultTitle="Weekly Analysis Video" />
       </SectionCard>
 
       {/* Weekly Review Video — Google Drive embed (reuses DailyReviewVideo component). */}

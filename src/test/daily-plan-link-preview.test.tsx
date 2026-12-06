@@ -1,7 +1,18 @@
 import { render } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { waitFor } from '@testing-library/react';
 import { UnifiedMediaBox } from '@/components/shared/UnifiedMediaBox';
 import { dedupeMediaValues, encodeLinkMeta } from '@/lib/mediaSlot';
+
+const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }));
+vi.mock('@/integrations/supabase/client', () => ({
+  supabase: { functions: { invoke: invokeMock } },
+}));
+
+beforeEach(() => {
+  invokeMock.mockReset();
+  invokeMock.mockResolvedValue({ data: { success: false } });
+});
 
 const failedArticle = encodeLinkMeta({
   url: 'https://news.example.com/markets/market-rally',
@@ -48,6 +59,33 @@ describe('Daily Plan news link previews', () => {
     expect(getByText('Open article')).toBeInTheDocument();
     expect(queryByText('Article on AJE.NEWS')).not.toBeInTheDocument();
     expect(queryByText('Yvz7Y')).not.toBeInTheDocument();
+  });
+
+  it('refreshes legacy placeholder headlines when the article still exposes its metadata', async () => {
+    invokeMock.mockResolvedValueOnce({
+      data: {
+        success: true,
+        url: 'https://news.example.com/markets/market-rally',
+        title: 'Markets Rally After Policy Update',
+        domain: 'news.example.com',
+        siteName: 'News Example',
+      },
+    });
+    const stale = encodeLinkMeta({
+      url: 'https://news.example.com/markets/market-rally',
+      domain: 'news.example.com',
+      siteName: 'News Example',
+      title: 'Article on News Example',
+      type: 'article',
+    });
+    const onChange = vi.fn();
+    const { getByText } = render(
+      <UnifiedMediaBox value={stale} onChange={onChange} label="Economic Calendar / News Screenshots" allowPageScreenshot={false} showGenericTitleFallback={false} />,
+    );
+
+    await waitFor(() => expect(getByText('Markets Rally After Policy Update')).toBeInTheDocument());
+    expect(invokeMock).toHaveBeenCalledWith('fetch-url-metadata', { body: { url: 'https://news.example.com/markets/market-rally' } });
+    expect(onChange).toHaveBeenCalled();
   });
 
   it('shows only one news preview for URLs that differ only by host prefix or fragment', () => {

@@ -17,6 +17,8 @@ export interface LinkMeta {
   youtubeId?: string;
   type?: 'image' | 'video' | 'article' | 'link';
   publishedAt?: string;
+  /** Prevents re-fetching saved links whose source blocks metadata extraction. */
+  metadataChecked?: boolean;
 }
 
 const PREFIX = 'urlmeta:';

@@ -34,9 +34,10 @@ const driveThumb = (id: string) => `https://lh3.googleusercontent.com/d/${id}=s1
 interface Props {
   value: DailyReviewVideoMeta | null | undefined;
   onChange: (next: DailyReviewVideoMeta | null) => void;
+  defaultTitle?: string;
 }
 
-export function DailyReviewVideo({ value, onChange }: Props) {
+export function DailyReviewVideo({ value, onChange, defaultTitle = 'Daily Review Video' }: Props) {
   const [linkInput, setLinkInput] = useState('');
   const [titleInput, setTitleInput] = useState('');
   const [playing, setPlaying] = useState(false);
@@ -56,7 +57,7 @@ export function DailyReviewVideo({ value, onChange }: Props) {
     }
     onChange({
       video_url: linkInput.trim(),
-      video_title: titleInput.trim() || undefined,
+      video_title: titleInput.trim() || defaultTitle,
       provider: 'google_drive',
       added_at: new Date().toISOString(),
       file_id: id,
@@ -132,7 +133,7 @@ export function DailyReviewVideo({ value, onChange }: Props) {
               loading="lazy"
               referrerPolicy="no-referrer"
               onError={() => setEmbedBroken(true)}
-              title={value.video_title || 'Daily Review Video'}
+              title={value.video_title || defaultTitle}
             />
           )
         ) : (
@@ -140,7 +141,7 @@ export function DailyReviewVideo({ value, onChange }: Props) {
             {!thumbBroken ? (
               <img
                 src={driveThumb(fileId)}
-                alt={value.video_title || 'Daily review video thumbnail'}
+                alt={value.video_title || defaultTitle}
                 className="absolute inset-0 w-full h-full object-cover opacity-80"
                 loading="lazy"
                 decoding="async"
@@ -169,7 +170,7 @@ export function DailyReviewVideo({ value, onChange }: Props) {
       <div className="flex items-center justify-between gap-3 px-4 py-3">
         <div className="min-w-0">
           <p className="text-sm font-medium truncate">
-            {value.video_title || 'Daily Review Video'}
+            {value.video_title || defaultTitle}
           </p>
           <p className="text-[11px] text-muted-foreground">
             Google Drive · added {dateLabel}
