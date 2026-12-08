@@ -19,6 +19,8 @@ export interface LinkMeta {
   publishedAt?: string;
   /** Prevents re-fetching saved links whose source blocks metadata extraction. */
   metadataChecked?: boolean;
+  /** Last time article metadata was checked, used to refresh incomplete previews safely. */
+  metadataCheckedAt?: number;
 }
 
 const PREFIX = 'urlmeta:';

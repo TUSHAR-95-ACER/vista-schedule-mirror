@@ -88,6 +88,36 @@ describe('Daily Plan news link previews', () => {
     expect(onChange).toHaveBeenCalled();
   });
 
+  it('refreshes saved news links that have no usable preview metadata', async () => {
+    invokeMock.mockResolvedValueOnce({
+      data: {
+        success: true,
+        url: 'https://news.example.com/markets/market-rally',
+        title: 'Markets Rally After Policy Update',
+        description: 'Stocks advanced after the latest policy announcement.',
+        image: 'https://news.example.com/images/market-rally.jpg',
+        domain: 'news.example.com',
+        siteName: 'News Example',
+      },
+    });
+    const noPreview = encodeLinkMeta({
+      url: 'https://news.example.com/markets/market-rally',
+      domain: 'news.example.com',
+      siteName: 'News Example',
+      type: 'article',
+      metadataChecked: true,
+    });
+    const onChange = vi.fn();
+    const { container, getByText } = render(
+      <UnifiedMediaBox value={noPreview} onChange={onChange} label="Economic Calendar / News Screenshots" allowPageScreenshot={false} showGenericTitleFallback={false} />,
+    );
+
+    await waitFor(() => expect(getByText('Markets Rally After Policy Update')).toBeInTheDocument());
+    expect(container.querySelector('img[src="https://news.example.com/images/market-rally.jpg"]')).not.toBeNull();
+    expect(invokeMock).toHaveBeenCalledWith('fetch-url-metadata', { body: { url: 'https://news.example.com/markets/market-rally' } });
+    expect(onChange).toHaveBeenCalled();
+  });
+
   it('shows only one news preview for URLs that differ only by host prefix or fragment', () => {
     const original = encodeLinkMeta({
       url: 'https://www.finance.yahoo.com/news/market-rally/#top',

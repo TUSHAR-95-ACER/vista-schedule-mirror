@@ -1,6 +1,6 @@
 # Roadmap
 
-- [ ] Refresh stale Daily Plan article previews and suppress expired or fabricated headlines.
+- [x] Show Daily Plan article previews whenever accessible metadata is available, while suppressing access-denied and expired-page previews.
 - [ ] Add a separately saved Weekly Analysis video area above Weekly Review Video.
 
 - [x] Make the MCP integration strictly read-only and validate its tool catalog and OAuth configuration.

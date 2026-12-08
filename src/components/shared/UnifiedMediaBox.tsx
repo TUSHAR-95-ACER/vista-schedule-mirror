@@ -17,6 +17,15 @@ export interface MediaItem {
   meta?: { title?: string; description?: string; image?: string; domain?: string; youtubeId?: string };
 }
 
+const PREVIEW_REFRESH_INTERVAL = 24 * 60 * 60 * 1000;
+
+function needsMetadataRefresh(meta: LinkMeta): boolean {
+  const hasIncompletePreview = isUnusableArticleTitle(meta.title) || !meta.description || !meta.image;
+  if (!meta.metadataChecked) return true;
+  if (!hasIncompletePreview) return false;
+  return !meta.metadataCheckedAt || Date.now() - meta.metadataCheckedAt >= PREVIEW_REFRESH_INTERVAL;
+}
+
 interface UnifiedMediaBoxProps {
   /** For backward compat: single string value (image data URL or video blob) */
   value?: string;
@@ -106,29 +115,36 @@ export function UnifiedMediaBox({ value, onChange, label, accept = ['image', 'vi
     if (decoded) {
       setMediaType('url');
       setUrlMeta(decoded);
-      if (!decoded.metadataChecked && isUnusableArticleTitle(decoded.title)) {
+      if (needsMetadataRefresh(decoded)) {
         void (async () => {
+          let refreshed: LinkMeta;
           try {
             const { data } = await supabase.functions.invoke('fetch-url-metadata', { body: { url: decoded.url } });
-            if (!data?.success) return;
-            const fetchedTitle = typeof data.title === 'string' ? data.title.trim() : '';
-            const refreshed: LinkMeta = {
-              ...decoded,
-              url: data.url || decoded.url,
-              title: fetchedTitle && !isUnusableArticleTitle(fetchedTitle) ? fetchedTitle : undefined,
-              description: data.description || undefined,
-              image: data.image || undefined,
-              domain: data.domain || decoded.domain,
-              siteName: data.siteName || data.domain || decoded.siteName,
-              favicon: data.favicon || decoded.favicon,
-              youtubeId: data.youtubeId || decoded.youtubeId,
-              type: data.type || decoded.type,
-              publishedAt: data.publishedAt || undefined,
-              metadataChecked: true,
-            };
-            setUrlMeta(refreshed);
-            onChange(encodeLinkMeta(refreshed));
-          } catch { /* retain the saved preview when metadata cannot be refreshed */ }
+            if (data?.success) {
+              const fetchedTitle = typeof data.title === 'string' ? data.title.trim() : '';
+              refreshed = {
+                ...decoded,
+                url: data.url || decoded.url,
+                title: fetchedTitle && !isUnusableArticleTitle(fetchedTitle) ? fetchedTitle : undefined,
+                description: data.description || undefined,
+                image: data.image || undefined,
+                domain: data.domain || decoded.domain,
+                siteName: data.siteName || data.domain || decoded.siteName,
+                favicon: data.favicon || decoded.favicon,
+                youtubeId: data.youtubeId || decoded.youtubeId,
+                type: data.type || decoded.type,
+                publishedAt: data.publishedAt || undefined,
+                metadataChecked: true,
+                metadataCheckedAt: Date.now(),
+              };
+            } else {
+              refreshed = { ...decoded, metadataChecked: true, metadataCheckedAt: Date.now() };
+            }
+          } catch {
+            refreshed = { ...decoded, metadataChecked: true, metadataCheckedAt: Date.now() };
+          }
+          setUrlMeta(refreshed);
+          onChange(encodeLinkMeta(refreshed));
         })();
       }
       return;
@@ -166,6 +182,7 @@ export function UnifiedMediaBox({ value, onChange, label, accept = ['image', 'vi
               type: data.type || minimalMeta.type,
               publishedAt: data.publishedAt,
               metadataChecked: true,
+              metadataCheckedAt: Date.now(),
             };
             setUrlMeta(meta);
             onChange(encodeLinkMeta(meta));
@@ -173,7 +190,7 @@ export function UnifiedMediaBox({ value, onChange, label, accept = ['image', 'vi
           }
         } catch { /* fall through */ }
         // Persist minimal meta so we don't refetch on every reload.
-        onChange(encodeLinkMeta({ ...minimalMeta, metadataChecked: true }));
+        onChange(encodeLinkMeta({ ...minimalMeta, metadataChecked: true, metadataCheckedAt: Date.now() }));
       })();
       return;
     }
@@ -285,16 +302,17 @@ export function UnifiedMediaBox({ value, onChange, label, accept = ['image', 'vi
           type: data.type || minimalMeta.type,
           publishedAt: data.publishedAt,
           metadataChecked: true,
+          metadataCheckedAt: Date.now(),
         };
         setUrlMeta(meta);
         onChange(encodeLinkMeta(meta));
       } else {
-        const checkedMeta = { ...minimalMeta, metadataChecked: true };
+        const checkedMeta = { ...minimalMeta, metadataChecked: true, metadataCheckedAt: Date.now() };
         setUrlMeta(checkedMeta);
         onChange(encodeLinkMeta(checkedMeta));
       }
     } catch {
-      const checkedMeta = { ...minimalMeta, metadataChecked: true };
+      const checkedMeta = { ...minimalMeta, metadataChecked: true, metadataCheckedAt: Date.now() };
       setUrlMeta(checkedMeta);
       onChange(encodeLinkMeta(checkedMeta));
     } finally {

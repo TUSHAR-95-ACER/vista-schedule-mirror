@@ -1,27 +1,10 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
+import { extractArticlePreviewMetadata } from "../_shared/article-preview-metadata.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
-
-function extractMeta(html: string, property: string): string {
-  const ogMatch = html.match(new RegExp(`<meta[^>]*property=["']og:${property}["'][^>]*content=["']([^"']*)["']`, 'i'))
-    || html.match(new RegExp(`<meta[^>]*content=["']([^"']*)["'][^>]*property=["']og:${property}["']`, 'i'));
-  if (ogMatch) return ogMatch[1];
-
-  const twMatch = html.match(new RegExp(`<meta[^>]*name=["']twitter:${property}["'][^>]*content=["']([^"']*)["']`, 'i'))
-    || html.match(new RegExp(`<meta[^>]*content=["']([^"']*)["'][^>]*name=["']twitter:${property}["']`, 'i'));
-  if (twMatch) return twMatch[1];
-
-  if (property === 'description') {
-    const descMatch = html.match(/<meta[^>]*name=["']description["'][^>]*content=["']([^"']*)["']/i)
-      || html.match(/<meta[^>]*content=["']([^"']*)["'][^>]*name=["']description["']/i);
-    if (descMatch) return descMatch[1];
-  }
-
-  return '';
-}
 
 function detectContentType(url: string, contentType: string): 'image' | 'video' | 'article' | 'link' {
   const u = url.toLowerCase();
@@ -132,6 +115,12 @@ Deno.serve(async (req) => {
     let domain = '';
     try { domain = new URL(finalUrl).hostname.replace('www.', ''); } catch {}
 
+    if (!response.ok) {
+      return new Response(JSON.stringify({ success: false, error: 'Article preview unavailable', url: finalUrl, domain }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
     if (type === 'image') {
       return new Response(JSON.stringify({
         success: true, type: 'image', url: finalUrl, domain,
@@ -153,9 +142,10 @@ Deno.serve(async (req) => {
 
       if (contentType.includes('text/html')) {
         const html = await response.text();
-        result.title = extractMeta(html, 'title') || html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1]?.trim() || '';
-        result.description = extractMeta(html, 'description');
-        if (!result.image) result.image = extractMeta(html, 'image');
+        const metadata = extractArticlePreviewMetadata(html, finalUrl);
+        result.title = metadata.title;
+        result.description = metadata.description;
+        if (!result.image) result.image = metadata.image;
       }
 
       return new Response(JSON.stringify(result), {
@@ -167,29 +157,11 @@ Deno.serve(async (req) => {
 
     if (contentType.includes('text/html')) {
       const html = await response.text();
-      const title = extractMeta(html, 'title') || html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1]?.trim() || '';
-      const description = extractMeta(html, 'description');
-      let image = extractMeta(html, 'image');
-
-      if (image && !image.startsWith('http')) {
-        try { image = new URL(image, finalUrl).href; } catch {}
-      }
-
-      const siteName = extractMeta(html, 'site_name');
-
-      // Published date: <meta property="article:published_time"> or <time datetime="…">
-      let publishedAt = '';
-      const pubMeta = html.match(/<meta[^>]*property=["']article:published_time["'][^>]*content=["']([^"']*)["']/i)
-        || html.match(/<meta[^>]*name=["'](?:date|pubdate|publish-date)["'][^>]*content=["']([^"']*)["']/i);
-      if (pubMeta) publishedAt = pubMeta[1];
-      if (!publishedAt) {
-        const timeTag = html.match(/<time[^>]*datetime=["']([^"']+)["']/i);
-        if (timeTag) publishedAt = timeTag[1];
-      }
+      const metadata = extractArticlePreviewMetadata(html, finalUrl);
 
       return new Response(JSON.stringify({
-        success: true, type: title || description ? 'article' : 'link',
-        url: finalUrl, domain, title, description, image, siteName, favicon, publishedAt,
+        success: true, type: metadata.title || metadata.description || metadata.image ? 'article' : 'link',
+        url: finalUrl, domain, ...metadata, favicon,
       }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
